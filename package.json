@@ -1,15 +1,15 @@
 {
-  "name": "@kynto/river",
+  "name": "@kyntocg/river",
   "version": "0.1.0",
   "description": "Composable command engine inspired by Brigadier for frontend, backend, CLI and MCP",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Kynto/River.git"
+    "url": "git+https://github.com/Kynto-Consulting/river.git"
   },
-  "homepage": "https://github.com/Kynto/River#readme",
+  "homepage": "https://github.com/Kynto-Consulting/river#readme",
   "bugs": {
-    "url": "https://github.com/Kynto/River/issues"
+    "url": "https://github.com/Kynto-Consulting/river/issues"
   },
   "keywords": [
     "commands",

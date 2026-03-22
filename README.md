@@ -12,7 +12,7 @@ River is a command engine inspired by Brigadier, designed to run the same comman
 ## Install
 
 ```bash
-npm install @kynto/river
+npm install @kyntocg/river
 ```
 
 ## Quick Example
@@ -26,7 +26,7 @@ import {
   enumSuggestions,
   dispatchCommand,
   RiverBackendReader,
-} from "@kynto/river";
+} from "@kyntocg/river";
 
 const specs = [
   command({
@@ -84,16 +84,16 @@ npm run publish:public
 ### Killio Frontend
 ```bash
 cd ../Killio-Frontend
-npm install @kynto/river
+npm install @kyntocg/river
 ```
 
 ### Killio Backend
 ```bash
 cd ../Killio-Backend
-npm install @kynto/river
+npm install @kyntocg/river
 ```
 
 ## Exports
-- `@kynto/river`
+- `@kyntocg/river`
   - Core: types, builders, tokenizer, parser, suggester, default arguments
   - Runtime: contracts, backend reader

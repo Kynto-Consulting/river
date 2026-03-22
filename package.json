@@ -2,7 +2,28 @@
   "name": "@kynto/river",
   "version": "0.1.0",
   "description": "Composable command engine inspired by Brigadier for frontend, backend, CLI and MCP",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Kynto/River.git"
+  },
+  "homepage": "https://github.com/Kynto/River#readme",
+  "bugs": {
+    "url": "https://github.com/Kynto/River/issues"
+  },
+  "keywords": [
+    "commands",
+    "brigadier",
+    "parser",
+    "autocomplete",
+    "cli",
+    "mcp"
+  ],
+  "engines": {
+    "node": ">=18.17"
+  },
   "type": "module",
+  "sideEffects": false,
   "main": "dist/index.cjs",
   "module": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -15,13 +36,25 @@
   },
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "clean": "rimraf dist",
-    "build": "tsup src/index.ts --format esm,cjs --dts",
+    "build": "tsup src/index.ts --format esm,cjs --dts --sourcemap",
+    "build:watch": "tsup src/index.ts --format esm,cjs --dts --watch",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "prepublishOnly": "pnpm run clean && pnpm run build && pnpm run typecheck"
+    "verify": "npm run clean && npm run build && npm run typecheck",
+    "prepack": "npm run verify",
+    "pack:dry": "npm pack --dry-run",
+    "release:patch": "npm version patch",
+    "release:minor": "npm version minor",
+    "release:major": "npm version major",
+    "publish:public": "npm publish --access public",
+    "prepublishOnly": "npm run verify"
   },
   "devDependencies": {
     "rimraf": "^6.0.1",

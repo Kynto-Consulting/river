@@ -6,7 +6,11 @@ River is a command engine inspired by Brigadier, designed to run the same comman
 - Declarative command specs with literal and argument segments.
 - Incremental parser and dispatcher.
 - Token-level suggestions for autocomplete and tab-complete flows.
+- Greedy arguments for Discord-style free text payloads.
+- Named options/flags (`--status done`, `-s done`) with typed parsing.
+- Fuzzy literal suggestions (typo tolerant).
 - Default arguments: `int`, `float`, `boolean`, `enum`, `rangeInt`, `rangeFloat`.
+- Default options: `boolean`, `int`, `float`, `string`.
 - Backend reader to parse and dispatch command envelopes from API/queue/CLI.
 
 ## Install

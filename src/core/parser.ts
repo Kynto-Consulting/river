@@ -1,8 +1,95 @@
 import { tokenize } from "./tokenizer";
-import type { CommandSpec, DispatchResult, ParseCandidate, ParseResult } from "./types";
+import type { CommandSpec, DispatchResult, OptionSegment, ParseCandidate, ParseResult } from "./types";
 
 function matchesLiteral(expected: string, current: string): boolean {
   return expected.toLowerCase() === current.toLowerCase();
+}
+
+type ParsedOptionValue = {
+  option: OptionSegment<unknown, unknown>;
+  value: unknown;
+  consumed: number;
+};
+
+function parseOptionToken(token: string): { name: string; valueInToken: string | null } | null {
+  if (token.startsWith("--") && token.length > 2) {
+    const raw = token.slice(2);
+    const eqIndex = raw.indexOf("=");
+    if (eqIndex >= 0) {
+      return {
+        name: raw.slice(0, eqIndex),
+        valueInToken: raw.slice(eqIndex + 1),
+      };
+    }
+    return {
+      name: raw,
+      valueInToken: null,
+    };
+  }
+
+  if (token.startsWith("-") && token.length > 1) {
+    const raw = token.slice(1);
+    const eqIndex = raw.indexOf("=");
+    if (eqIndex >= 0) {
+      return {
+        name: raw.slice(0, eqIndex),
+        valueInToken: raw.slice(eqIndex + 1),
+      };
+    }
+    return {
+      name: raw,
+      valueInToken: null,
+    };
+  }
+
+  return null;
+}
+
+function normalizeOptionNames(option: OptionSegment<unknown, unknown>): string[] {
+  return [option.name, ...(option.aliases ?? [])].map((value) => value.trim().toLowerCase());
+}
+
+function tryParseOption(
+  token: string,
+  nextToken: string | undefined,
+  options: OptionSegment<unknown, unknown>[],
+): ParsedOptionValue | null {
+  const parsedToken = parseOptionToken(token);
+  if (!parsedToken) {
+    return null;
+  }
+
+  const needle = parsedToken.name.trim().toLowerCase();
+  const option = options.find((candidate) => normalizeOptionNames(candidate).includes(needle));
+  if (!option) {
+    return null;
+  }
+
+  const parser = option.parse ?? ((raw: string | null) => (raw === null ? true : raw));
+
+  if (option.boolean) {
+    const parsedValue = parser(parsedToken.valueInToken);
+    if (parsedValue === null) {
+      return null;
+    }
+    return {
+      option,
+      value: parsedValue,
+      consumed: 1,
+    };
+  }
+
+  const tokenValue = parsedToken.valueInToken ?? nextToken ?? null;
+  const parsedValue = parser(tokenValue);
+  if (parsedValue === null) {
+    return null;
+  }
+
+  return {
+    option,
+    value: parsedValue,
+    consumed: parsedToken.valueInToken !== null ? 1 : 2,
+  };
 }
 
 export function parseCommand<C, R = unknown>(input: string, specs: CommandSpec<C, R>[], ctx: C): ParseResult<C, R> {
@@ -15,12 +102,53 @@ export function parseCommand<C, R = unknown>(input: string, specs: CommandSpec<C
     }
 
     const args: Record<string, unknown> = {};
+    const options = (spec.options ?? []) as OptionSegment<unknown, unknown>[];
+    const positionalTokens: string[] = [];
+    const requiredOptions = new Set<string>();
+    let matchedOptions = 0;
+    let optionFailed = false;
+
+    for (const opt of options) {
+      if (opt.required) {
+        requiredOptions.add(opt.name);
+      }
+    }
+
+    for (let tokenIndex = 0; tokenIndex < tokenized.tokens.length; tokenIndex += 1) {
+      const currentToken = tokenized.tokens[tokenIndex];
+      const nextToken = tokenized.tokens[tokenIndex + 1];
+      const parsedOption = tryParseOption(currentToken, nextToken, options);
+
+      if (!parsedOption) {
+        positionalTokens.push(currentToken);
+        continue;
+      }
+
+      args[parsedOption.option.name] = parsedOption.value;
+      requiredOptions.delete(parsedOption.option.name);
+      matchedOptions += 1;
+
+      if (parsedOption.consumed === 2) {
+        tokenIndex += 1;
+      }
+    }
+
+    for (const opt of options) {
+      if (!(opt.name in args) && opt.defaultValue !== undefined) {
+        args[opt.name] = opt.defaultValue;
+      }
+    }
+
+    if (requiredOptions.size > 0) {
+      optionFailed = true;
+    }
+
     let tokenIndex = 0;
     let matchedSegments = 0;
     let failed = false;
 
     for (const segment of spec.segments) {
-      const token = tokenized.tokens[tokenIndex];
+      const token = positionalTokens[tokenIndex];
 
       if (segment.kind === "literal") {
         if (!token) {
@@ -45,6 +173,21 @@ export function parseCommand<C, R = unknown>(input: string, specs: CommandSpec<C
         continue;
       }
 
+      if (segment.greedy) {
+        const rawGreedy = positionalTokens.slice(tokenIndex).join(" ");
+        const parseGreedy = segment.parse ?? ((value: string) => value);
+        const parsedGreedy = parseGreedy(rawGreedy);
+        if (parsedGreedy === null) {
+          failed = true;
+          break;
+        }
+
+        args[segment.name] = parsedGreedy;
+        tokenIndex = positionalTokens.length;
+        matchedSegments += 1;
+        continue;
+      }
+
       const parse = segment.parse ?? ((value: string) => value);
       const parsed = parse(token);
       if (parsed === null) {
@@ -57,20 +200,21 @@ export function parseCommand<C, R = unknown>(input: string, specs: CommandSpec<C
       matchedSegments += 1;
     }
 
-    if (failed) {
+    if (failed || optionFailed) {
       continue;
     }
 
     const consumedTokens = tokenIndex;
-    const executable = matchedSegments === spec.segments.length && consumedTokens === tokenized.tokens.length;
+    const executable = matchedSegments === spec.segments.length && consumedTokens === positionalTokens.length;
 
-    if (consumedTokens < tokenized.tokens.length && !executable) {
+    if (consumedTokens < positionalTokens.length && !executable) {
       continue;
     }
 
     candidates.push({
       spec,
       matchedSegments,
+      matchedOptions,
       consumedTokens,
       args,
       executable,
@@ -80,6 +224,9 @@ export function parseCommand<C, R = unknown>(input: string, specs: CommandSpec<C
   const ranked = [...candidates].sort((left, right) => {
     if (left.executable !== right.executable) {
       return left.executable ? -1 : 1;
+    }
+    if (left.matchedOptions !== right.matchedOptions) {
+      return right.matchedOptions - left.matchedOptions;
     }
     if (left.matchedSegments !== right.matchedSegments) {
       return right.matchedSegments - left.matchedSegments;

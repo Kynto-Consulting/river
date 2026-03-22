@@ -1,4 +1,4 @@
-import type { CommandArgumentParseFn, CommandArgumentSuggestFn } from "./types";
+import type { CommandArgumentParseFn, CommandArgumentSuggestFn, CommandOptionParseFn } from "./types";
 
 export type NumberArgOptions = {
   min?: number;
@@ -36,6 +36,8 @@ export const defaultArguments = {
   word: (): CommandArgumentParseFn<string> => (token) => token,
 
   string: (): CommandArgumentParseFn<string> => (token) => token,
+
+  greedyString: (): CommandArgumentParseFn<string> => (token) => token,
 
   int:
     (options?: NumberArgOptions): CommandArgumentParseFn<number> =>
@@ -113,6 +115,58 @@ export const defaultArguments = {
       }
       return { start, end };
     },
+};
+
+export const defaultOptions = {
+  boolean: (): CommandOptionParseFn<boolean> => (token) => {
+    if (token === null) {
+      return true;
+    }
+    const normalized = normalizeBooleanToken(token);
+    if (["true", "1", "yes", "y", "on"].includes(normalized)) {
+      return true;
+    }
+    if (["false", "0", "no", "n", "off"].includes(normalized)) {
+      return false;
+    }
+    return null;
+  },
+
+  int:
+    (options?: NumberArgOptions): CommandOptionParseFn<number> =>
+    (token) => {
+      if (token === null) {
+        return null;
+      }
+      const parsed = parseStrictInt(token);
+      if (parsed === null) {
+        return null;
+      }
+      return withinRange(parsed, options) ? parsed : null;
+    },
+
+  float:
+    (options?: NumberArgOptions): CommandOptionParseFn<number> =>
+    (token) => {
+      if (token === null) {
+        return null;
+      }
+      if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(token)) {
+        return null;
+      }
+      const parsed = Number(token);
+      if (!Number.isFinite(parsed)) {
+        return null;
+      }
+      return withinRange(parsed, options) ? parsed : null;
+    },
+
+  string: (): CommandOptionParseFn<string> => (token) => {
+    if (token === null) {
+      return null;
+    }
+    return token;
+  },
 };
 
 export function enumSuggestions<T extends string>(allowed: readonly T[]): CommandArgumentSuggestFn<unknown> {

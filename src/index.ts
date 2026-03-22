@@ -4,5 +4,6 @@ export * from "./core/arguments";
 export * from "./core/tokenizer";
 export * from "./core/parser";
 export * from "./core/suggester";
+export * from "./core/help";
 export * from "./runtime/contracts";
 export * from "./runtime/backend-reader";

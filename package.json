@@ -1,6 +1,6 @@
 {
   "name": "@kyntocg/river",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Composable command engine inspired by Brigadier for frontend, backend, CLI and MCP",
   "license": "MIT",
   "repository": {
